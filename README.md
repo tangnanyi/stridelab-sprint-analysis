@@ -1,2 +1,22 @@
-# stridelab-sprint-analysis
-Browser-only single-camera sprint video analysis for desktop and mobile
+# StrideLab · 单机位短跑视频分析
+
+响应式手机 / 电脑网页。公开 Pages 网站无需登录；视频在用户浏览器本地解码和分析，不会上传至 GitHub 或本项目服务器。
+
+**网址：** https://tangnanyi.github.io/stridelab-sprint-analysis/
+
+## 功能
+
+- 导入设备上的 MP4、MOV、AVI、MKV 视频；逐帧浏览、播放 / 暂停和定位。
+- 浏览器内运行 MediaPipe Pose Landmarker，绘制左右腿骨架、关键点置信度和髋—膝—踝二维膝角。
+- 自动启发式估计左右脚触地 / 离地；可手动添加、删除和校正事件。
+- 对视频采样 FPS 可手动调整；应填写源视频帧率，尤其是高帧率慢动作素材。
+- 用画面中的已知跑道距离进行二维比例标定，计算步频、估计步长、速度及相邻速度变化。
+- 导出逐帧 CSV、文本报告和带姿态叠加的 WebM 视频。
+
+首次分析需要联网下载 MediaPipe JavaScript 模块、WebAssembly 文件和姿态模型；后续推理和视频处理均在浏览器内进行。不同浏览器/设备的格式支持和运行速度不同。当前逐帧时间按用户填写的平均 FPS 计算，可变帧率视频可能产生时间误差。
+
+所有长度和速度均为**单机位二维图像估计，不是精确三维生物力学测量**。遮挡、低置信度、镜头移动、透视和非侧视机位均可能影响判断；自动事件应人工复核。
+
+## 维护
+
+站点源文件在 `pages/`。推送到 `main` 后由 `.github/workflows/pages.yml` 自动发布。
