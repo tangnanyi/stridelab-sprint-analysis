@@ -2,7 +2,7 @@
 
 Static, responsive GitHub Pages app. Video files remain in the browser and are never uploaded.
 
-The app loads MediaPipe Tasks Vision and the official Pose Landmarker Lite model from their public CDNs the first time a user runs an analysis. Processing is local after download. A network connection is required to load these assets.
+The pinned MediaPipe Tasks Vision 0.10.21 JavaScript runtime, WebAssembly files, and Pose Landmarker Lite model are hosted in this Pages site. Video decoding and inference stay in the browser; the selected video is never uploaded. Third-party asset attribution and license are in `vendor/README.md` and `vendor/LICENSE`.
 
 ## Use
 
@@ -14,7 +14,7 @@ The app loads MediaPipe Tasks Vision and the official Pose Landmarker Lite model
 
 Use MP4/H.264 for widest browser support. iPhone videos recorded as HEVC/H.265 may not decode in some Android browsers or desktop browsers; export as "Most Compatible" or convert to H.264 MP4 if the preview fails. Frames are sampled at the FPS entered by the user. Constant-frame-rate recordings work best; variable-frame-rate video may have timing drift. Spatial measurements are single-camera 2-D estimates, not 3-D biomechanics.
 
-The page first attempts jsDelivr and then unpkg for the MediaPipe runtime. The pose model is downloaded from Google's MediaPipe model host. Some networks block one or more of these hosts; the page reports those errors and does not upload the selected video.
+All runtime and model assets are served from the same Pages origin, avoiding third-party CDN access at runtime.
 
 ## Publish
 

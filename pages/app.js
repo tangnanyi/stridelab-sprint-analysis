@@ -149,45 +149,14 @@
 
   async function initializePose() {
     if (state.landmarker) return;
-    const moduleUrls = [
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs",
-      "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs",
-    ];
-    let vision;
-    let lastError;
-    for (const url of moduleUrls) {
-      try {
-        vision = await import(url);
-        break;
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    if (!vision) {
-      throw new Error(`姿态分析组件无法下载。请检查网络后重试（${lastError?.message || "CDN 不可用"}）。视频文件仍只保存在本机。`);
-    }
+    const vision = await import("./vendor/vision_bundle.mjs");
     state.filesetResolver = vision.FilesetResolver;
     state.landmarkerClass = vision.PoseLandmarker;
-    const wasmUrls = [
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm",
-      "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm",
-    ];
-    let fileset;
-    for (const wasmUrl of wasmUrls) {
-      try {
-        fileset = await state.filesetResolver.forVisionTasks(wasmUrl);
-        break;
-      } catch (error) {
-        lastError = error;
-      }
-    }
-    if (!fileset) {
-      throw new Error(`姿态分析运行库无法下载。请检查网络后重试（${lastError?.message || "WASM 不可用"}）。`);
-    }
+    const fileset = await state.filesetResolver.forVisionTasks("./vendor/wasm");
     try {
       state.landmarker = await state.landmarkerClass.createFromOptions(fileset, {
         baseOptions: {
-          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          modelAssetPath: "./models/pose_landmarker_lite.task",
           delegate: "CPU",
         },
         runningMode: "VIDEO",
@@ -198,7 +167,7 @@
         outputSegmentationMasks: false,
       });
     } catch (error) {
-      throw new Error(`姿态模型下载或初始化失败。请更换可访问 Google 模型资源的网络后重试（${error.message || error}）。`);
+      throw new Error(`本地姿态模型初始化失败：${error.message || error}`);
     }
   }
 

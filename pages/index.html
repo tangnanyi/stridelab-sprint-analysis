@@ -21,7 +21,7 @@
     </section>
     <section class="upload-card">
       <div class="upload-card-icon">↗</div>
-      <div class="upload-card-copy"><strong id="uploadTitle">从手机或电脑选择一段短跑视频</strong><span id="uploadHint">推荐 MP4 / H.264；文件不会上传，分析均在浏览器内进行。</span></div>
+      <div class="upload-card-copy"><strong id="uploadTitle">从手机或电脑选择一段短跑视频</strong><span id="uploadHint">推荐 MP4 / H.264；视频和分析模型均在浏览器内处理，不会上传。</span></div>
       <div class="upload-progress-wrap"><div class="progress-track"><div id="uploadProgress" class="progress-fill"></div></div><span id="uploadProgressText">等待选择视频</span></div>
     </section>
     <div id="errorBanner" class="error-banner" hidden></div>
@@ -68,7 +68,7 @@
         </article>
       </aside>
     </section>
-    <section class="disclaimer"><span class="disclaimer-mark">i</span><p><strong>单机位二维估计</strong> — 膝角由髋—膝—踝二维坐标计算。步长和速度依赖画面标定，并受透视、镜头角度与跑道平面影响；不是精确三维生物力学测量。自动触地判断在遮挡、低置信度或镜头移动时可能不可靠，请结合视频人工复核。视频在本机浏览器分析，不会上传。</p></section>
+    <section class="disclaimer"><span class="disclaimer-mark">i</span><p><strong>单机位二维估计</strong> — 膝角由髋—膝—踝二维坐标计算。步长和速度依赖画面标定，并受透视、镜头角度与跑道平面影响；不是精确三维生物力学测量。自动触地判断在遮挡、低置信度或镜头移动时可能不可靠，请结合视频人工复核。视频不会离开本机，模型文件由本网站同源下载。</p></section>
     <footer><span>StrideLab · 单机位短跑视频分析</span><span>浏览器本地推理 · 适用于手机与电脑</span></footer>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
