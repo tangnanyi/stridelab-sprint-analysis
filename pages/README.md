@@ -12,7 +12,9 @@ The app loads MediaPipe Tasks Vision and the official Pose Landmarker Lite model
 4. Review the skeleton and angles, correct contact/takeoff events, and optionally calibrate the image using a known track distance.
 5. Export CSV, text report, or a WebM recording with annotations.
 
-Frames are sampled at the FPS entered by the user. Constant-frame-rate recordings work best; variable-frame-rate video may have timing drift. Spatial measurements are single-camera 2-D estimates, not 3-D biomechanics.
+Use MP4/H.264 for widest browser support. iPhone videos recorded as HEVC/H.265 may not decode in some Android browsers or desktop browsers; export as "Most Compatible" or convert to H.264 MP4 if the preview fails. Frames are sampled at the FPS entered by the user. Constant-frame-rate recordings work best; variable-frame-rate video may have timing drift. Spatial measurements are single-camera 2-D estimates, not 3-D biomechanics.
+
+The page first attempts jsDelivr and then unpkg for the MediaPipe runtime. The pose model is downloaded from Google's MediaPipe model host. Some networks block one or more of these hosts; the page reports those errors and does not upload the selected video.
 
 ## Publish
 

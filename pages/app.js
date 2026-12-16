@@ -1,6 +1,3 @@
-import { FilesetResolver, PoseLandmarker } from
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs";
-
 (() => {
   const $ = (id) => document.getElementById(id);
   const fileInput = $("videoFile");
@@ -12,7 +9,7 @@ import { FilesetResolver, PoseLandmarker } from
     objectUrl: null, landmarker: null, frames: [], events: [], fps: 30,
     frame: 0, width: 0, height: 0, points: { a: null, b: null },
     pick: null, pixelsPerMeter: null, busy: false, playCallback: 0,
-    exportStream: null,
+    exportStream: null, filesetResolver: null, landmarkerClass: null,
   };
   const sides = ["left", "right"];
   const keypoints = [
@@ -74,7 +71,7 @@ import { FilesetResolver, PoseLandmarker } from
     $("workspace").hidden = false;
     $("uploadTitle").textContent = file.name;
     $("uploadHint").textContent = `${(file.size / 1048576).toFixed(1)} MB · 文件保留在此设备`;
-    $("analysisBadge").textContent = "加载模型";
+    $("analysisBadge").textContent = "读取视频";
     $("analysisBadge").classList.remove("done");
     $("timeline").disabled = true;
     $("addEvent").disabled = true;
@@ -82,15 +79,18 @@ import { FilesetResolver, PoseLandmarker } from
     $("csvExport").disabled = true;
     $("reportExport").disabled = true;
     $("videoExport").disabled = true;
-    $("emptyVideo").hidden = true;
+    $("emptyVideo").hidden = false;
+    $("emptyVideo").querySelector("span:last-child").textContent = "正在读取视频…";
+    setProgress(2, "正在读取本地视频…");
     if (state.objectUrl) URL.revokeObjectURL(state.objectUrl);
     state.objectUrl = URL.createObjectURL(file);
     video.pause();
     video.src = state.objectUrl;
+    const videoReady = waitForVideo();
     video.load();
 
     try {
-      await waitForVideo();
+      await videoReady;
       state.width = video.videoWidth;
       state.height = video.videoHeight;
       canvas.width = state.width;
@@ -102,12 +102,25 @@ import { FilesetResolver, PoseLandmarker } from
       const count = Math.max(1, Math.ceil(video.duration * state.fps));
       $("duration").textContent = formatTime(video.duration, false);
       $("timeline").max = count - 1;
+      $("analysisBadge").textContent = "加载模型";
       setProgress(2, "准备本地姿态模型…");
       await initializePose();
       await analyzeVideo(count);
     } catch (error) {
       console.error(error);
-      fail(`分析无法完成：${error.message || error}. 请使用支持 WebAssembly/WebGL 的最新版浏览器，并确认网络可加载首屏模型。`);
+      const mediaError = video.error;
+      if (mediaError?.code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED ||
+          mediaError?.code === MediaError.MEDIA_ERR_DECODE) {
+        $("emptyVideo").hidden = false;
+        $("emptyVideo").querySelector("span:last-child").textContent =
+          "浏览器不支持此视频编码；建议转换为 MP4 / H.264";
+        fail("视频容器或编码不受当前浏览器支持。iPhone 拍摄的 HEVC/H.265 MOV 常见此问题，请在手机相册导出“最兼容”视频，或转换为 MP4（H.264 + AAC），再重新选择。");
+      } else {
+        $("emptyVideo").hidden = false;
+        $("emptyVideo").querySelector("span:last-child").textContent = "视频无法读取或分析";
+        const detail = error.message || String(error);
+        fail(`分析无法完成：${detail}。请确认视频格式受支持、视频帧率正确，且当前网络可加载 MediaPipe 姿态模型。`);
+      }
     }
   });
 
@@ -115,28 +128,78 @@ import { FilesetResolver, PoseLandmarker } from
     return new Promise((resolve, reject) => {
       if (video.readyState >= 2 && Number.isFinite(video.duration)) return resolve();
       const timeout = setTimeout(() => reject(new Error("视频读取超时")), 20000);
-      video.addEventListener("loadeddata", () => { clearTimeout(timeout); resolve(); }, { once: true });
-      video.addEventListener("error", () => { clearTimeout(timeout); reject(new Error("浏览器无法读取该视频格式")); }, { once: true });
+      video.addEventListener("loadeddata", () => {
+        clearTimeout(timeout);
+        $("emptyVideo").hidden = true;
+        $("duration").textContent = formatTime(video.duration, false);
+        stage.style.aspectRatio = `${video.videoWidth}/${video.videoHeight}`;
+        resolve();
+      }, { once: true });
+      video.addEventListener("error", () => {
+        clearTimeout(timeout);
+        const code = video.error?.code;
+        reject(new Error(code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+          ? "浏览器不支持此视频容器或编码"
+          : code === MediaError.MEDIA_ERR_DECODE
+            ? "视频解码失败，文件可能损坏或使用了不支持的编码"
+            : "无法读取视频文件"));
+      }, { once: true });
     });
   }
 
   async function initializePose() {
     if (state.landmarker) return;
-    const fileset = await FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm"
-    );
-    state.landmarker = await PoseLandmarker.createFromOptions(fileset, {
-      baseOptions: {
-        modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-        delegate: "CPU",
-      },
-      runningMode: "VIDEO",
-      numPoses: 1,
-      minPoseDetectionConfidence: 0.5,
-      minPosePresenceConfidence: 0.45,
-      minTrackingConfidence: 0.5,
-      outputSegmentationMasks: false,
-    });
+    const moduleUrls = [
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs",
+      "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/vision_bundle.mjs",
+    ];
+    let vision;
+    let lastError;
+    for (const url of moduleUrls) {
+      try {
+        vision = await import(url);
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (!vision) {
+      throw new Error(`姿态分析组件无法下载。请检查网络后重试（${lastError?.message || "CDN 不可用"}）。视频文件仍只保存在本机。`);
+    }
+    state.filesetResolver = vision.FilesetResolver;
+    state.landmarkerClass = vision.PoseLandmarker;
+    const wasmUrls = [
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm",
+      "https://unpkg.com/@mediapipe/tasks-vision@0.10.22/wasm",
+    ];
+    let fileset;
+    for (const wasmUrl of wasmUrls) {
+      try {
+        fileset = await state.filesetResolver.forVisionTasks(wasmUrl);
+        break;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    if (!fileset) {
+      throw new Error(`姿态分析运行库无法下载。请检查网络后重试（${lastError?.message || "WASM 不可用"}）。`);
+    }
+    try {
+      state.landmarker = await state.landmarkerClass.createFromOptions(fileset, {
+        baseOptions: {
+          modelAssetPath: "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          delegate: "CPU",
+        },
+        runningMode: "VIDEO",
+        numPoses: 1,
+        minPoseDetectionConfidence: 0.5,
+        minPosePresenceConfidence: 0.45,
+        minTrackingConfidence: 0.5,
+        outputSegmentationMasks: false,
+      });
+    } catch (error) {
+      throw new Error(`姿态模型下载或初始化失败。请更换可访问 Google 模型资源的网络后重试（${error.message || error}）。`);
+    }
   }
 
   async function seekTo(time) {
